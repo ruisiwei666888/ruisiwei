@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>分层权限学生管理系统</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,Microsoft YaHei}
+.container{max-width:1400px;margin:0 auto;padding:16px}
+.login-box{width:450px;margin:100px auto;border:1px #e5e7eb solid;padding:32px;border-radius:12px;box-shadow:0 4px 16px #00000012}
+h2{text-align:center;margin-bottom:26px;color:#1f2937}
+h3{margin:10px 0 16px;color:#222}
+h4{margin:8px 0;color:#333}
+.form-item{margin-bottom:18px}
+label{display:block;margin-bottom:8px;color:#4b5563;font-size:14px}
+input,textarea,select{width:100%;padding:11px;border:1px #d1d5db solid;border-radius:6px;font-size:14px;outline:none}
+input:focus,textarea:focus,select:focus{border-color:#409eff;box-shadow:0 0 0 2px rgba(64,158,255,0.2)}
+textarea{min-height:90px;resize:vertical}
+.btn{padding:10px 16px;border:none;border-radius:6px;cursor:pointer;font-size:14px;transition:0.2s}
+.btn-primary{background:#409eff;color:#fff}
+.btn-primary:hover{background:#337ecc}
+.btn-danger{background:#f56c6c;color:#fff}
+.btn-danger:hover{background:#dd6161}
+.btn-success{background:#67c23a;color:#fff}
+.btn-warning{background:#e6a23c;color:#fff}
+.btn-default{background:#f0f2f5;color:#333}
+.btn-default:hover{background:#e5e7eb}
+table{width:100%;border-collapse:collapse;margin:24px 0}
+th,td{border:1px #e5e7eb solid;padding:12px;text-align:left;font-size:14px}
+th{background:#f7f8fa;color:#333}
+.row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px;align-items:center}
+.dialog{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;display:none;z-index:999}
+.dialog-content{background:#fff;width:760px;padding:28px;border-radius:10px;max-width:94vw;max-height:90vh;overflow-y:auto}
+.note-item{border:1px #e5e7eb solid;padding:10px;margin:8px 0;border-radius:6px;background:#fafafa}
+.log-item{border-left:4px solid #409eff;padding:8px 12px;margin:6px 0;background:#f8fbff}
+.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;padding-bottom:12px;border-bottom:1px solid #eee}
+.hide{display:none!important}
+.tip-text{font-size:13px;color:#666;margin-top:8px;line-height:1.6}
+.stat-wrap{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.stat-card{flex:1;min-width:160px;padding:16px;border-radius:8px;background:#f0f7ff;text-align:center}
+.stat-card h4{font-size:26px;color:#409eff;margin:6px 0}
+.filter-box{padding:16px;border:1px #eee solid;border-radius:8px;margin-bottom:16px}
+.tag{display:inline-block;padding:3px 8px;border-radius:4px;font-size:12px;color:#fff;margin-right:4px}
+.tag-normal{background:#67c23a}
+.tag-focus{background:#e6a23c}
+.tag-arrears{background:#f56c6c}
+.tag-stop{background:#909399}
+.tag-end{background:#606266}
+.checkbox-group{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.checkbox-item{display:flex;align-items:center;gap:4px;width:140px}
+</style>
+</head>
+<body>
+<div class="container">
+    <!-- 登录页面 -->
+    <div id="loginPage">
+        <div class="login-box">
+            <h2>分层权限学生管理系统</h2>
+            <div class="form-item">
+                <label>登录账号</label>
+                <input id="loginUser" placeholder="请输入账号">
+            </div>
+            <div class="form-item">
+                <label>登录密码</label>
+                <input id="loginPwd" type="password" placeholder="请输入密码">
+            </div>
+            <button class="btn btn-primary" style="width:100%;margin-top:6px" onclick="loginCheck()">登录系统</button>
+            <div class="tip-text" style="margin-top:16px">
+                管理员：admin / 123456<br>
+                服务老师：service1 / 123456<br>
+                教学老师(数学)：tea_math / 123456
+            </div>
+        </div>
+    </div>
+
+    <!-- 系统主页 -->
+    <div id="mainPage" class="hide">
+        <div class="header">
+            <h3>学生信息管理列表</h3>
+            <div>
+                <span id="userInfoText" style="margin-right:12px"></span>
+                <button class="btn btn-default" onclick="logout()">退出登录</button>
+            </div>
+        </div>
+
+        <!-- 数据统计看板 -->
+        <div id="statBoard" class="stat-wrap"></div>
+
+        <!-- 管理员专属按钮 -->
+        <div id="adminOperationBar" class="row">
+            <button class="btn btn-primary" onclick="openTeacherManage()">教师账号管理</button>
+            <button class="btn btn-success" onclick="exportAllExcel()">导出全部学生Excel</button>
+            <button class="btn btn-warning" onclick="openLogPanel()">查看操作日志</button>
+            <button class="btn btn-default" onclick="openBackupPanel()">数据备份/恢复</button>
+        </div>
+        <!-- 服务老师专属按钮 -->
+        <div id="serviceBar" class="row hide">
+            <button class="btn btn-primary" onclick="openAddStudent()">新增学生</button>
+            <button class="btn btn-success" onclick="exportMyStudent()">导出我的学生Excel</button>
+        </div>
+        <!-- 教学老师无新增学生按钮 -->
+        <div id="teacherBar" class="row hide">
+            <span class="tip-text">仅可查看学生、添加个人备注</span>
+        </div>
+
+        <!-- 筛选区域 -->
+        <div class="filter-box">
+            <div class="row">
+                <div class="form-item" style="width:200px;margin-bottom:0">
+                    <label>关键词搜索</label>
+                    <input id="searchKey" placeholder="姓名/家长电话" oninput="renderStudentTable()">
+                </div>
+                <div class="form-item" style="width:180px;margin-bottom:0">
+                    <label>归属服务老师</label>
+                    <select id="filterService" onchange="renderStudentTable()">
+                        <option value="">全部</option>
+                    </select>
+                </div>
+                <div class="form-item" style="width:180px;margin-bottom:0">
+                    <label>缴费状态</label>
+                    <select id="filterPay" onchange="renderStudentTable()">
+                        <option value="">全部</option>
+                        <option value="正常缴费">正常缴费</option>
+                        <option value="欠费">欠费</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- 学生列表 -->
+        <table>
+            <thead>
+                <tr>
+                    <th>姓名</th>
+                    <th>性别</th>
+                    <th>学校/年级</th>
+                    <th>专属服务老师</th>
+                    <th>授课教学老师</th>
+                    <th>家长电话</th>
+                    <th>缴费状态</th>
+                    <th>学员标签</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="studentTableBody"></tbody>
+        </table>
+    </div>
+
+    <!-- 新增/编辑学生弹窗（双教师绑定） -->
+    <div id="studentDialog" class="dialog">
+        <div class="dialog-content">
+            <h3 id="dialogStuTitle">新增学生</h3>
+            <input type="hidden" id="currentEditStuId">
+
+            <div class="row">
+                <div class="form-item" style="width:48%">
+                    <label>学生姓名</label>
+                    <input id="inputStuName" placeholder="请输入学生姓名">
+                </div>
+                <div class="form-item" style="width:48%">
+                    <label>性别</label>
+                    <select id="inputStuGender">
+                        <option value="男">男</option>
+                        <option value="女">女</option>
+                    </select>
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-item" style="width:48%">
+                    <label>就读学校</label>
+                    <input id="inputStuSchool" placeholder="学校名称">
+                </div>
+                <div class="form-item" style="width:48%">
+                    <label>年级</label>
+                    <input id="inputStuGrade" placeholder="如：三年级、高一">
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-item" style="width:48%">
+                    <label>家长姓名</label>
+                    <input id="inputParentName">
+                </div>
+                <div class="form-item" style="width:48%">
+                    <label>家长联系电话</label>
+                    <input id="inputParentPhone">
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-item" style="width:48%">
+                    <label>出生日期</label>
+                    <input id="inputBirth" type="date">
+                </div>
+                <div class="form-item" style="width:48%">
+                    <label>主学科</label>
+                    <input id="inputSubject">
+                </div>
+            </div>
+            <div class="form-item">
+                <label>归属服务老师（唯一）</label>
+                <select id="selectServiceTeacher"></select>
+            </div>
+            <div class="form-item">
+                <label>授课教学老师（可多选）</label>
+                <div id="teacherCheckGroup" class="checkbox-group"></div>
+            </div>
+            <div class="row">
+                <div class="form-item" style="width:48%">
+                    <label>入学方式</label>
+                    <select id="inputStuWay">
+                        <option value="线下到店">线下到店</option>
+                        <option value="线上咨询">线上咨询</option>
+                        <option value="老学员转介绍">老学员转介绍</option>
+                        <option value="地推活动">地推活动</option>
+                        <option value="其他">其他</option>
+                    </select>
+                </div>
+                <div class="form-item" style="width:48%">
+                    <label>缴费状态</label>
+                    <select id="inputPayStatus">
+                        <option value="正常缴费">正常缴费</option>
+                        <option value="欠费">欠费</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-item">
+                <label>学员状态标签</label>
+                <select id="inputStuTag">
+                    <option value="正常">正常</option>
+                    <option value="重点关注">重点关注</option>
+                    <option value="欠费">欠费</option>
+                    <option value="停课">停课</option>
+                    <option value="已结业">已结业</option>
+                </select>
+            </div>
+            <div class="form-item">
+                <label>家庭住址</label>
+                <input id="inputAddress">
+            </div>
+            <div class="form-item">
+                <label>其他基础信息</label>
+                <textarea id="inputOtherInfo"></textarea>
+            </div>
+
+            <div class="row" style="margin-top:10px">
+                <button class="btn btn-primary" onclick="saveStudentData()">保存信息</button>
+                <button class="btn btn-default" onclick="closeStudentDialog()">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 学生备注弹窗（权限隔离显示） -->
+    <div id="noteDialog" class="dialog">
+        <div class="dialog-content">
+            <h3>学生状态文字备注</h3>
+            <input type="hidden" id="targetStuId">
+            <div class="form-item">
+                <label>新增我的备注</label>
+                <textarea id="inputNoteText" placeholder="记录上课情况、学情、沟通记录"></textarea>
+            </div>
+            <button class="btn btn-primary" onclick="submitNote()">提交备注记录</button>
+            <div style="margin-top:20px">
+                <h4 id="noteListTitle">历史备注</h4>
+                <div id="allNoteList"></div>
+            </div>
+            <div class="row" style="margin-top:12px">
+                <button class="btn btn-default" onclick="closeNoteDialog()">关闭窗口</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 教师账号管理弹窗（区分服务/教学老师，教学带科目） -->
+    <div id="teacherMngDialog" class="dialog">
+        <div class="dialog-content">
+            <h3>教师账号管理</h3>
+            <div class="form-item">
+                <label>登录账号</label>
+                <input id="inputTAccount">
+            </div>
+            <div class="form-item">
+                <label>登录密码</label>
+                <input id="inputTPwd">
+            </div>
+            <div class="form-item">
+                <label>教师真实姓名</label>
+                <input id="inputTName">
+            </div>
+            <div class="form-item">
+                <label>教师类型</label>
+                <select id="inputTeacherType" onchange="toggleSubjectInput()">
+                    <option value="service">服务老师</option>
+                    <option value="teach">教学老师</option>
+                </select>
+            </div>
+            <div class="form-item" id="subjectWrap">
+                <label>授课科目</label>
+                <select id="inputSubject">
+                    <option value="语文">语文</option>
+                    <option value="数学">数学</option>
+                    <option value="英语">英语</option>
+                    <option value="物理">物理</option>
+                    <option value="化学">化学</option>
+                    <option value="生物">生物</option>
+                    <option value="历史">历史</option>
+                    <option value="地理">地理</option>
+                    <option value="政治">政治</option>
+                    <option value="其他">其他</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" onclick="addNewTeacher()">添加教师账号</button>
+            <div id="teacherAccountList" style="margin-top:20px"></div>
+            <button class="btn btn-default" onclick="closeTeacherDialog()" style="margin-top:10px">关闭</button>
+        </div>
+    </div>
+
+    <!-- 操作日志弹窗 -->
+    <div id="logDialog" class="dialog">
+        <div class="dialog-content" style="width:760px">
+            <h3>系统全部操作日志</h3>
+            <div id="logList"></div>
+            <button class="btn btn-default" onclick="closeLogDialog()" style="margin-top:16px">关闭</button>
+        </div>
+    </div>
+
+    <!-- 数据备份恢复弹窗 -->
+    <div id="backupDialog" class="dialog">
+        <div class="dialog-content">
+            <h3>数据备份与恢复</h3>
+            <div class="tip-text">备份导出全部学生、教师、备注；恢复覆盖现有数据，请谨慎操作</div>
+            <div class="row" style="margin:16px 0">
+                <button class="btn btn-success" onclick="exportBackup()">导出全部备份JSON</button>
+                <button class="btn btn-warning" onclick="document.getElementById('fileInput').click()">导入备份文件</button>
+                <input type="file" id="fileInput" accept=".json" style="display:none" onchange="importBackup(this)">
+            </div>
+            <button class="btn btn-default" onclick="closeBackupDialog()">关闭</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// 存储常量
+const STORAGE_KEYS = {
+    USER_LIST: "student_sys_users",
+    STUDENT_LIST: "student_sys_students",
+    NOTE_LIST: "student_sys_notes",
+    LOG_LIST: "student_sys_logs"
+}
+
+// 用户角色定义
+const ROLE = {
+    ADMIN: 1,       // 管理员
+    SERVICE: 2,     // 服务老师
+    TEACH: 3        // 教学老师
+}
+
+// 初始化默认数据
+function initDefaultData(){
+    if(!localStorage.getItem(STORAGE_KEYS.USER_LIST)){
+        const defaultUsers = [
+            {id:1,account:"admin",pwd:"123456",name:"系统管理员",role:ROLE.ADMIN,teacherType:"",subject:""},
+            {id:2,account:"service1",pwd:"123456",name:"李服务老师",role:ROLE.SERVICE,teacherType:"service",subject:""},
+            {id:3,account:"tea_math",pwd:"123456",name:"王数学老师",role:ROLE.TEACH,teacherType:"teach",subject:"数学"}
+        ]
+        localStorage.setItem(STORAGE_KEYS.USER_LIST,JSON.stringify(defaultUsers));
+    }
+    if(!localStorage.getItem(STORAGE_KEYS.STUDENT_LIST)){
+        const defaultStus = [
+            {
+                id:1,name:"小明",gender:"男",school:"阳光小学",grade:"四年级",
+                parentName:"李先生",parentPhone:"13800001111",birth:"2016-03-12",
+                subject:"数学",serviceTeacherId:2,teachTeacherIds:[3],enterWay:"老学员转介绍",
+                payStatus:"正常缴费",stuTag:"正常",address:"阳光小区1栋",otherInfo:"性格内向，需多鼓励"
+            },
+            {
+                id:2,name:"小红",gender:"女",school:"阳光小学",grade:"四年级",
+                parentName:"王女士",parentPhone:"13800002222",birth:"2016-07-05",
+                subject:"数学",serviceTeacherId:2,teachTeacherIds:[3],enterWay:"线上咨询",
+                payStatus:"欠费",stuTag:"重点关注",address:"和平路23号",otherInfo:"成绩波动大"
+            }
+        ]
+        localStorage.setItem(STORAGE_KEYS.STUDENT_LIST,JSON.stringify(defaultStus));
+    }
+    if(!localStorage.getItem(STORAGE_KEYS.NOTE_LIST)) localStorage.setItem(STORAGE_KEYS.NOTE_LIST,JSON.stringify([]));
+    if(!localStorage.getItem(STORAGE_KEYS.LOG_LIST)) localStorage.setItem(STORAGE_KEYS.LOG_LIST,JSON.stringify([]));
+}
+initDefaultData();
+
+function getLocal(key){return JSON.parse(localStorage.getItem(key)) || [];}
+function saveLocal(key,data){localStorage.setItem(key,JSON.stringify(data));}
+
+let loginUser = null;
+
+// 操作日志
+function addLog(type,detail){
+    let logs = getLocal(STORAGE_KEYS.LOG_LIST);
+    logs.push({
+        id:logs.length>0?Math.max(...logs.map(l=>l.id))+1:1,
+        userId:loginUser.id,
+        userName:loginUser.name,
+        opType:type,
+        detail:detail,
+        time:new Date().toLocaleString()
+    })
+    saveLocal(STORAGE_KEYS.LOG_LIST,logs);
+}
+
+// 切换教学科目输入框
+function toggleSubjectInput(){
+    const tType = document.getElementById("inputTeacherType").value;
+    document.getElementById("subjectWrap").style.display = tType==="teach" ? "block" : "none";
+}
+
+// 登录校验
+function loginCheck(){
+    const account = document.getElementById("loginUser").value.trim();
+    const pwd = document.getElementById("loginPwd").value.trim();
+    if(!account||!pwd){alert("请输入账号密码");return;}
+    const userList = getLocal(STORAGE_KEYS.USER_LIST);
+    const user = userList.find(u=>u.account===account&&u.pwd===pwd);
+    if(!user){alert("账号或密码错误");return;}
+    loginUser = user;
+    document.getElementById("loginPage").classList.add("hide");
+    document.getElementById("mainPage").classList.remove("hide");
+    // 区分角色显示按钮
+    document.getElementById("adminOperationBar").classList.add("hide");
+    document.getElementById("serviceBar").classList.add("hide");
+    document.getElementById("teacherBar").classList.add("hide");
+    if(user.role === ROLE.ADMIN){
+        document.getElementById("adminOperationBar").classList.remove("hide");
+        document.getElementById("userInfoText").innerText = `当前登录：${user.name}【管理员】`;
+    }else if(user.role === ROLE.SERVICE){
+        document.getElementById("serviceBar").classList.remove("hide");
+        document.getElementById("userInfoText").innerText = `当前登录：${user.name}【服务老师】`;
+    }else{
+        document.getElementById("teacherBar").classList.remove("hide");
+        document.getElementById("userInfoText").innerText = `当前登录：${user.name}【${user.subject}教学老师】`;
+    }
+    renderFilterService();
+    renderStudentTable();
+    renderStatBoard();
+    addLog("登录系统","用户登录系统");
+}
+
+function logout(){
+    addLog("退出登录","用户退出系统");
+    loginUser=null;
+    document.getElementById("loginPage").classList.remove("hide");
+    document.getElementById("mainPage").classList.add("hide");
+    document.getElementById("loginUser").value="";
+    document.getElementById("loginPwd").value="";
+}
+
+// 统计看板
+function renderStatBoard(){
+    const stuAll = getLocal(STORAGE_KEYS.STUDENT_LIST);
+    let showStu = [];
+    if(loginUser.role === ROLE.ADMIN){
+        showStu = stuAll;
+    }else if(loginUser.role === ROLE.SERVICE){
+        showStu = stuAll.filter(s=>s.serviceTeacherId === loginUser.id);
+    }else{
+        // 教学老师：所有绑定自己的学生
+        showStu = stuAll.filter(s=>s.teachTeacherIds.includes(loginUser.id));
+    }
+    const total = showStu.length;
+    const focus = showStu.filter(s=>s.stuTag==="重点关注").length;
+    const arrears = showStu.filter(s=>s.stuTag==="欠费").length;
+    const end = showStu.filter(s=>s.stuTag==="已结业").length;
+    const wrap = document.getElementById("statBoard");
+    wrap.innerHTML=`
+        <div class="stat-card"><div>当前学员总数</div><h4>${total}</h4></div>
+        <div class="stat-card"><div>重点关注学员</div><h4>${focus}</h4></div>
+        <div class="stat-card"><div>欠费学员</div><h4>${arrears}</h4></div>
+        <div class="stat-card"><div>已结业学员</div><h4>${end}</h4></div>
+    `;
+}
+
+// 筛选下拉服务老师
+function renderFilterService(){
+    const tList = getLocal(STORAGE_KEYS.USER_LIST).filter(u=>u.role===ROLE.SERVICE);
+    const sel = document.getElementById("filterService");
+    sel.innerHTML="<option value=''>全部</option>";
+    tList.forEach(t=>{
+        let opt=document.createElement("option");opt.value=t.id;opt.innerText=t.name;sel.appendChild(opt);
+    })
+}
+
+// 获取当前角色可见学生列表
+function getVisibleStudent(){
+    const stuAll = getLocal(STORAGE_KEYS.STUDENT_LIST);
+    if(loginUser.role === ROLE.ADMIN) return stuAll;
+    if(loginUser.role === ROLE.SERVICE) return stuAll.filter(s=>s.serviceTeacherId === loginUser.id);
+    // 教学老师
+    return stuAll.filter(s=>s.teachTeacherIds.includes(loginUser.id));
+}
+
+// 渲染学生列表+筛选
+function renderStudentTable(){
+    const userList = getLocal(STORAGE_KEYS.USER_LIST);
+    const tbody = document.getElementById("studentTableBody");
+    tbody.innerHTML="";
+    let showStu = getVisibleStudent();
+    // 筛选条件
+    const key = document.getElementById("searchKey").value.trim().toLowerCase();
+    const fService = document.getElementById("filterService").value;
+    const fPay = document.getElementById("filterPay").value;
+    showStu = showStu.filter(s=>{
+        let ok=true;
+        if(key&&!s.name.toLowerCase().includes(key)&&!s.parentPhone.includes(key)) ok=false;
+        if(fService&&s.serviceTeacherId!=fService) ok=false;
+        if(fPay&&s.payStatus!=fPay) ok=false;
+        return ok;
+    })
+    showStu.forEach(stu=>{
+        const serviceT = userList.find(u=>u.id===stu.serviceTeacherId);
+        const teachNames = stu.teachTeacherIds.map(tid=>{
+            const t = userList.find(u=>u.id===tid);
+            return t ? t.name+"("+t.subject+")" : "";
+        }).join("、");
+        // 标签样式
+        let tagClass="";
+        if(stu.stuTag==="正常")tagClass="tag-normal";
+        else if(stu.stuTag==="重点关注")tagClass="tag-focus";
+        else if(stu.stuTag==="欠费")tagClass="tag-arrears";
+        else if(stu.stuTag==="停课")tagClass="tag-stop";
+        else tagClass="tag-end";
+        // 编辑按钮权限：仅管理员+服务老师可见
+        let editBtn = "";
+        if(loginUser.role === ROLE.ADMIN || loginUser.role === ROLE.SERVICE){
+            editBtn = `<button class="btn btn-primary" onclick="openEditStudent(${stu.id})">编辑</button>`;
+        }
+        let delBtn = loginUser.role===ROLE.ADMIN ? `<button class="btn btn-danger" onclick="deleteStudent(${stu.id})">删除</button>` : "";
+        const tr=document.createElement("tr");
+        tr.innerHTML=`
+            <td>${stu.name}</td>
+            <td>${stu.gender}</td>
+            <td>${stu.school} ${stu.grade}</td>
+            <td>${serviceT?serviceT.name:"未分配"}</td>
+            <td>${teachNames || "无授课老师"}</td>
+            <td>${stu.parentPhone}</td>
+            <td>${stu.payStatus}</td>
+            <td><span class="tag ${tagClass}">${stu.stuTag}</span></td>
+            <td>
+                ${editBtn}
+                <button class="btn btn-primary" onclick="openNoteWindow(${stu.id})">备注</button>
+                ${delBtn}
+            </td>
+        `;
+        tbody.appendChild(tr);
+    })
+    renderStatBoard();
+}
+
+// 打开新增学生弹窗（仅管理员/服务老师可用）
+function openAddStudent(){
+    document.getElementById("dialogStuTitle").innerText="新增学生";
+    document.getElementById("currentEditStuId").value="";
+    document.getElementById("inputStuName").value="";
+    document.getElementById("inputStuGender").value="男";
+    document.getElementById("inputStuSchool").value="";
+    document.getElementById("inputStuGrade").value="";
+    document.getElementById("inputParentName").value="";
+    document.getElementById("inputParentPhone").value="";
+    document.getElementById("inputBirth").value="";
+    document.getElementById("inputSubject").value="";
+    document.getElementById("inputStuWay").value="线下到店";
+    document.getElementById("inputPayStatus").value="正常缴费";
+    document.getElementById("inputStuTag").value="正常";
+    document.getElementById("inputAddress").value="";
+    document.getElementById("inputOtherInfo").value="";
+    renderServiceTeacherSelect();
+    renderTeachTeacherCheck();
+    document.getElementById("studentDialog").style.display="flex";
+}
+function openEditStudent(sid){
+    const stuList = getLocal(STORAGE_KEYS.STUDENT_LIST);
+    const stu = stuList.find(s=>s.id===sid);
+    // 权限拦截：教学老师禁止编辑学生
+    if(loginUser.role === ROLE.TEACH){
+        alert("教学老师无修改学生信息权限");
+        return;
+    }
+    // 校验归属
+    if(loginUser.role === ROLE.SERVICE && stu.serviceTeacherId !== loginUser.id){
+        alert("无权编辑其他服务老师的学生");
+        return;
+    }
+    document.getElementById("dialogStuTitle").innerText="编辑学生信息";
+    document.getElementById("currentEditStuId").value=sid;
+    document.getElementById("inputStuName").value=stu.name;
+    document.getElementById("inputStuGender").value=stu.gender;
+    document.getElementById("inputStuSchool").value=stu.school;
+    document.getElementById("inputStuGrade").value=stu.grade;
+    document.getElementById("inputParentName").value=stu.parentName;
+    document.getElementById("inputParentPhone").value=stu.parentPhone;
+    document.getElementById("inputBirth").value=stu.birth;
+    document.getElementById("inputSubject").value=stu.subject;
+    document.getElementById("inputStuWay").value=stu.enterWay;
+    document.getElementById("inputPayStatus").value=stu.payStatus;
+    document.getElementById("inputStuTag").value=stu.stuTag;
+    document.getElementById("inputAddress").value=stu.address;
+    document.getElementById("inputOtherInfo").value=stu.otherInfo;
+    renderServiceTeacherSelect(stu.serviceTeacherId);
+    renderTeachTeacherCheck(stu.teachTeacherIds);
+    document.getElementById("studentDialog").style.display="flex";
+}
+function closeStudentDialog(){document.getElementById("studentDialog").style.display="none";}
+// 渲染服务老师下拉
+function renderServiceTeacherSelect(selectedId=0){
+    const tList = getLocal(STORAGE_KEYS.USER_LIST).filter(u=>u.role===ROLE.SERVICE);
+    const sel = document.getElementById("selectServiceTeacher");
+    sel.innerHTML="";
+    tList.forEach(t=>{
+        let opt=document.createElement("option");opt.value=t.id;opt.innerText=t.name;
+        if(t.id==selectedId)opt.selected=true;sel.appendChild(opt);
+    })
+}
+// 渲染教学老师多选框
+function renderTeachTeacherCheck(checkedIds=[]){
+    const tList = getLocal(STORAGE_KEYS.USER_LIST).filter(u=>u.role===ROLE.TEACH);
+    const wrap = document.getElementById("teacherCheckGroup");
+    wrap.innerHTML="";
+    tList.forEach(t=>{
+        let div=document.createElement("div");div.className="checkbox-item";
+        div.innerHTML=`
+            <input type="checkbox" class="teach-check" value="${t.id}" ${checkedIds.includes(t.id)?"checked":""}>
+            <label>${t.name}(${t.subject})</label>
+        `;
+        wrap.appendChild(div);
+    })
+}
+// 获取多选教学老师ID
+function getCheckedTeachIds(){
+    const checks = document.querySelectorAll(".teach-check:checked");
+    return Array.from(checks).map(item=>Number(item.value));
+}
+// 保存学生
+function saveStudentData(){
+    const sid = document.getElementById("currentEditStuId").value;
+    const name = document.getElementById("inputStuName").value.trim();
+    const gender = document.getElementById("inputStuGender").value;
+    const school = document.getElementById("inputStuSchool").value.trim();
+    const grade = document.getElementById("inputStuGrade").value.trim();
+    const pName = document.getElementById("inputParentName").value.trim();
+    const pPhone = document.getElementById("inputParentPhone").value.trim();
+    const birth = document.getElementById("inputBirth").value;
+    const sub = document.getElementById("inputSubject").value.trim();
+    const serviceTid = Number(document.getElementById("selectServiceTeacher").value);
+    const teachTids = getCheckedTeachIds();
+    const way = document.getElementById("inputStuWay").value;
+    const pay = document.getElementById("inputPayStatus").value;
+    const tag = document.getElementById("inputStuTag").value;
+    const addr = document.getElementById("inputAddress").value.trim();
+    const other = document.getElementById("inputOtherInfo").value.trim();
+    if(!name){alert("请填写学生姓名");return;}
+    let stuList = getLocal(STORAGE_KEYS.STUDENT_LIST);
+    if(sid){
+        const idx = stuList.findIndex(s=>s.id===Number(sid));
+        stuList[idx]={...stuList[idx],name,gender,school,grade,parentName:pName,parentPhone:pPhone,birth,subject:sub,serviceTeacherId:serviceTid,teachTeacherIds:teachTids,enterWay:way,payStatus:pay,stuTag:tag,address:addr,otherInfo:other};
+        addLog("编辑学生",`修改学生：${name}`);
+    }else{
+        const newId = stuList.length>0?Math.max(...stuList.map(s=>s.id))+1:1;
+        stuList.push({id:newId,name,gender,school,grade,parentName:pName,parentPhone:pPhone,birth,subject:sub,serviceTeacherId:serviceTid,teachTeacherIds:teachTids,enterWay:way,payStatus:pay,stuTag:tag,address:addr,otherInfo:other});
+        addLog("新增学生",`新增学生：${name}`);
+    }
+    saveLocal(STORAGE_KEYS.STUDENT_LIST,stuList);
+    closeStudentDialog();renderStudentTable();alert("保存成功");
+}
+// 删除学生（仅管理员）
+function deleteStudent(sid){
+    if(!confirm("确定删除？所有备注同步清空！"))return;
+    let stuList = getLocal(STORAGE_KEYS.STUDENT_LIST);
+    const delStu = stuList.find(s=>s.id===sid);
+    stuList = stuList.filter(s=>s.id!==sid);
+    saveLocal(STORAGE_KEYS.STUDENT_LIST,stuList);
+    let noteList = getLocal(STORAGE_KEYS.NOTE_LIST).filter(n=>n.studentId!==sid);
+    saveLocal(STORAGE_KEYS.NOTE_LIST,noteList);
+    addLog("删除学生",`删除学生：${delStu.name}`);
+    renderStudentTable();
+}
+
+// 备注模块（核心权限隔离）
+function openNoteWindow(sid){
+    const stuList = getLocal(STORAGE_KEYS.STUDENT_LIST);
+    const stu = stuList.find(s=>s.id===sid);
+    // 权限校验：判断该学生是否属于当前老师
+    let hasAuth = false;
+    if(loginUser.role === ROLE.ADMIN) hasAuth = true;
+    else if(loginUser.role === ROLE.SERVICE && stu.serviceTeacherId === loginUser.id) hasAuth = true;
+    else if(loginUser.role === ROLE.TEACH && stu.teachTeacherIds.includes(loginUser.id)) hasAuth = true;
+    if(!hasAuth){
+        alert("无权查看该学生");
+        return;
+    }
+    document.getElementById("targetStuId").value=sid;
+    document.getElementById("inputNoteText").value="";
+    renderNoteList(sid);
+    document.getElementById("noteDialog").style.display="flex";
+}
+function closeNoteDialog(){document.getElementById("noteDialog").style.display="none";}
+function renderNoteList(sid){
+    const allNotes = getLocal(STORAGE_KEYS.NOTE_LIST).filter(n=>n.studentId===sid);
+    const userList = getLocal(STORAGE_KEYS.USER_LIST);
+    const wrap = document.getElementById("allNoteList");wrap.innerHTML="";
+    let showNotes = [];
+    // 服务老师/管理员：查看全部备注
+    if(loginUser.role === ROLE.ADMIN || loginUser.role === ROLE.SERVICE){
+        showNotes = allNotes;
+        document.getElementById("noteListTitle").innerText = "全部历史备注（所有老师）";
+    }else{
+        // 教学老师：仅展示自己的备注
+        showNotes = allNotes.filter(n=>n.operatorId === loginUser.id);
+        document.getElementById("noteListTitle").innerText = "我的备注（仅自己可见）";
+    }
+    if(showNotes.length===0){wrap.innerHTML="<div class='tip-text'>暂无备注记录</div>";return;}
+    showNotes.sort((a,b)=>new Date(b.time)-new Date(a.time));
+    showNotes.forEach(n=>{
+        const op = userList.find(u=>u.id===n.operatorId);
+        let div=document.createElement("div");div.className="note-item";
+        div.innerHTML=`<div style="font-size:12px;color:#666">${n.time} | 操作人：${op?.name||"未知"}</div><div>${n.content}</div>`;
+        wrap.appendChild(div);
+    })
+}
+function submitNote(){
+    const sid = Number(document.getElementById("targetStuId").value);
+    const content = document.getElementById("inputNoteText").value.trim();
+    if(!content){alert("备注不能为空");return;}
+    let noteList = getLocal(STORAGE_KEYS.NOTE_LIST);
+    const newNote={
+        id:noteList.length>0?Math.max(...noteList.map(n=>n.id))+1:1,
+        studentId:sid,
+        content,
+        operatorId:loginUser.id,
+        time:new Date().toLocaleString()
+    };
+    noteList.push(newNote);
+    saveLocal(STORAGE_KEYS.NOTE_LIST,noteList);
+    document.getElementById("inputNoteText").value="";
+    renderNoteList(sid);
+    addLog("新增备注","给学员添加个人备注");
+    alert("备注已保存");
+}
+
+// 教师管理（仅管理员）
+function openTeacherManage(){
+    document.getElementById("inputTAccount").value="";
+    document.getElementById("inputTPwd").value="";
+    document.getElementById("inputTName").value="";
+    document.getElementById("inputTeacherType").value="service";
+    toggleSubjectInput();
+    renderTeacherAccountList();
+    document.getElementById("teacherMngDialog").style.display="flex";
+}
+function closeTeacherDialog(){document.getElementById("teacherMngDialog").style.display="none";}
+function renderTeacherAccountList(){
+    const tList = getLocal(STORAGE_KEYS.USER_LIST).filter(u=>u.role!==ROLE.ADMIN);
+    const wrap = document.getElementById("teacherAccountList");wrap.innerHTML="";
+    tList.forEach(t=>{
+        let typeText = t.teacherType==="service" ? "服务老师" : `教学老师(${t.subject})`;
+        let div=document.createElement("div");
+        div.style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px #eee solid";
+        div.innerHTML=`<span>账号：${t.account} | 姓名：${t.name} | 类型：${typeText}</span><button class="btn btn-danger" onclick="delTeacher(${t.id})">删除</button>`;
+        wrap.appendChild(div);
+    })
+}
+function addNewTeacher(){
+    const acc = document.getElementById("inputTAccount").value.trim();
+    const pwd = document.getElementById("inputTPwd").value.trim();
+    const name = document.getElementById("inputTName").value.trim();
+    const tType = document.getElementById("inputTeacherType").value;
+    const sub = document.getElementById("inputSubject").value;
+    if(!acc||!pwd||!name){alert("账号密码姓名不能为空");return;}
+    let userList = getLocal(STORAGE_KEYS.USER_LIST);
+    if(userList.find(u=>u.account===acc)){alert("账号已存在");return;}
+    let role = tType==="service" ? ROLE.SERVICE : ROLE.TEACH;
+    const newId = userList.length>0?Math.max(...userList.map(u=>u.id))+1:1;
+    userList.push({id:newId,account:acc,pwd,name,role,teacherType:tType,subject:sub});
+    saveLocal(STORAGE_KEYS.USER_LIST,userList);
+    renderTeacherAccountList();
+    document.getElementById("inputTAccount").value="";
+    document.getElementById("inputTPwd").value="";
+    document.getElementById("inputTName").value="";
+    addLog("新增教师账号",`新增${tType==="service"?"服务":"教学"}老师：${name}`);
+    alert("教师账号创建成功");
+}
+function delTeacher(tid){
+    if(!confirm("确定删除该教师账号？"))return;
+    let userList = getLocal(STORAGE_KEYS.USER_LIST).filter(u=>u.id!==tid);
+    saveLocal(STORAGE_KEYS.USER_LIST,userList);
+    renderTeacherAccountList();
+    addLog("删除教师账号","删除教师账号");
+}
+
+// 操作日志
+function openLogPanel(){
+    const logs = getLocal(STORAGE_KEYS.LOG_LIST).sort((a,b)=>new Date(b.time)-new Date(a.time));
+    const wrap = document.getElementById("logList");wrap.innerHTML="";
+    if(logs.length===0){wrap.innerHTML="<div class='tip-text'>暂无操作记录</div>";}
+    logs.forEach(l=>{
+        let div=document.createElement("div");div.className="log-item";
+        div.innerHTML=`<div>${l.time} | 操作人：${l.userName} | 操作类型：${l.opType}</div><div>${l.detail}</div>`;
+        wrap.appendChild(div);
+    })
+    document.getElementById("logDialog").style.display="flex";
+}
+function closeLogDialog(){document.getElementById("logDialog").style.display="none";}
+
+// 数据备份恢复
+function openBackupPanel(){document.getElementById("backupDialog").style.display="flex";}
+function closeBackupDialog(){document.getElementById("backupDialog").style.display="none";}
+function exportBackup(){
+    const data={
+        users:getLocal(STORAGE_KEYS.USER_LIST),
+        students:getLocal(STORAGE_KEYS.STUDENT_LIST),
+        notes:getLocal(STORAGE_KEYS.NOTE_LIST),
+        logs:getLocal(STORAGE_KEYS.LOG_LIST)
+    }
+    const blob = new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download=`学生系统备份_${new Date().toLocaleDateString()}.json`;
+    a.click();
+    addLog("导出备份","导出系统全部数据备份");
+}
+function importBackup(file){
+    const reader = new FileReader();
+    reader.onload=e=>{
+        try{
+            const data=JSON.parse(e.target.result);
+            saveLocal(STORAGE_KEYS.USER_LIST,data.users);
+            saveLocal(STORAGE_KEYS.STUDENT_LIST,data.students);
+            saveLocal(STORAGE_KEYS.NOTE_LIST,data.notes);
+            saveLocal(STORAGE_KEYS.LOG_LIST,data.logs);
+            alert("数据恢复成功，页面刷新");
+            location.reload();
+        }catch(err){alert("备份文件格式错误");}
+    }
+    reader.readAsText(file.files[0]);
+}
+
+// CSV导出
+function exportAllExcel(){
+    exportCsv(getLocal(STORAGE_KEYS.STUDENT_LIST),"全部学生");
+    addLog("导出全部学员","导出全校学生数据");
+}
+function exportMyStudent(){
+    const myStu = getVisibleStudent();
+    exportCsv(myStu,"我的学生");
+    addLog("导出个人学员","导出本人名下学生");
+}
+function exportCsv(list,name){
+    const header="姓名,性别,学校,年级,家长姓名,家长电话,出生日期,主学科,服务老师ID,授课老师ID数组,入学方式,缴费状态,学员标签,住址,其他信息\n";
+    let str=header;
+    list.forEach(s=>{
+        str+=`${s.name},${s.gender},${s.school},${s.grade},${s.parentName},${s.parentPhone},${s.birth},${s.subject},${s.serviceTeacherId},${JSON.stringify(s.teachTeacherIds)},${s.enterWay},${s.payStatus},${s.stuTag},${s.address},${s.otherInfo}\n`;
+    })
+    const blob = new Blob([str],{type:"text/csv;charset=utf-8"});
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download=`${name}_${new Date().toLocaleDateString()}.csv`;
+    a.click();
+}
+</script>
+</body>
+</html>
